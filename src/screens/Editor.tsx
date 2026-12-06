@@ -1,7 +1,7 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { data, deleteSession, saveSession } from '../data/store';
 import { DEFAULT_RANGES, MODE_LABEL, uid, type Mode, type Session, type Slot, type Variant } from '../data/model';
-import { Icon, Stepper, go } from '../ui';
+import { Icon, Stepper, backBlocked, go } from '../ui';
 
 const INCS = [1, 1.25, 2, 2.5, 5, 10];
 const guessInc = (name: string) => /dumbbell|\bdb\b/i.test(name) ? 2 : /machine|cable|pulldown|leg press|smith/i.test(name) ? 5 : 2.5;
@@ -20,6 +20,11 @@ export function Editor({ sessionId }: { sessionId?: string }) {
   const [newVar, setNewVar] = useState<Record<string, string>>({});
   const [confirmDel, setConfirmDel] = useState(false);
   const [err, setErr] = useState('');
+  // swipe-back from the edge is only allowed while nothing has been changed
+  const initial = useRef(JSON.stringify([s, vars]));
+  const dirty = JSON.stringify([s, vars, newVar]) !== JSON.stringify([...JSON.parse(initial.current), {}]);
+  useEffect(() => { backBlocked.value = dirty; }, [dirty]);
+  useEffect(() => () => { backBlocked.value = false; }, []);
   const known = Object.values(d.variants).map((v) => v.name);
 
   const upd = (i: number, fn: (sl: Slot) => void) => setS((p) => { const n = structuredClone(p); fn(n.slots[i]); return n; });
@@ -76,7 +81,7 @@ export function Editor({ sessionId }: { sessionId?: string }) {
       </header>
       <main class="sc pad col">
         <label class="lbl" for="sn">Session name</label>
-        <input id="sn" class="inp big-inp" value={s.name} placeholder="e.g. Upper A" autocomplete="off"
+        <input id="sn" class="inp big-inp" value={s.name} placeholder="e.g. Upper A" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck={false} enterkeyhint="done" 
           onInput={(e) => { setS({ ...s, name: e.currentTarget.value }); setErr(''); }} />
         {err && <p class="err">{err}</p>}
 
@@ -100,7 +105,7 @@ export function Editor({ sessionId }: { sessionId?: string }) {
                 {isOpen && (
                   <div class="ed-b">
                     <label class="lbl" for={`mn-${sl.id}`}>Movement</label>
-                    <input id={`mn-${sl.id}`} class="inp" value={sl.name} placeholder="e.g. Horizontal push" autocomplete="off"
+                    <input id={`mn-${sl.id}`} class="inp" value={sl.name} placeholder="e.g. Horizontal push" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck={false} enterkeyhint="done" 
                       onInput={(e) => { const v = e.currentTarget.value; upd(i, (x) => { x.name = v; }); }} />
 
                     <div class="ed-grid">
@@ -124,7 +129,7 @@ export function Editor({ sessionId }: { sessionId?: string }) {
                         const v = vars[id]; if (!v) return null;
                         return (
                           <div class="vr" key={id}>
-                            <input class="inp" value={v.name} aria-label="Exercise name" onInput={(e) => { const nm = e.currentTarget.value; setVars((p) => ({ ...p, [id]: { ...p[id], name: nm } })); }} />
+                            <input class="inp" value={v.name} aria-label="Exercise name" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck={false} enterkeyhint="done"  onInput={(e) => { const nm = e.currentTarget.value; setVars((p) => ({ ...p, [id]: { ...p[id], name: nm } })); }} />
                             <select class="inp sel" value={v.inc} aria-label="Weight step" onChange={(e) => { const inc = Number(e.currentTarget.value); setVars((p) => ({ ...p, [id]: { ...p[id], inc } })); }}>
                               {INCS.map((n) => <option value={n}>+{n} kg</option>)}
                             </select>
@@ -133,7 +138,7 @@ export function Editor({ sessionId }: { sessionId?: string }) {
                         );
                       })}
                       <form class="vr" onSubmit={(e) => { e.preventDefault(); addVar(i, sl.id); }}>
-                        <input class="inp" list="known-vars" value={newVar[sl.id] ?? ''} placeholder="Add option, e.g. Dumbbell bench" autocomplete="off"
+                        <input class="inp" list="known-vars" value={newVar[sl.id] ?? ''} placeholder="Add option, e.g. Dumbbell bench" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck={false} enterkeyhint="enter"
                           onInput={(e) => { const v = e.currentTarget.value; setNewVar((p) => ({ ...p, [sl.id]: v })); }} />
                         <button type="submit" class="btn sm">Add</button>
                       </form>

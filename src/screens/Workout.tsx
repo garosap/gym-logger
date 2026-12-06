@@ -4,7 +4,7 @@ import {
 } from '../data/store';
 import { MODE_LABEL, fmtW, type Data, type Entry, type Slot } from '../data/model';
 import { lastDate, lastSets, targetsFor } from '../data/progression';
-import { Icon, Sheet, ago, go } from '../ui';
+import { Icon, RepeatButton, Sheet, ago, go, haptic } from '../ui';
 
 /* ---------- sound + screen wake lock ---------- */
 let audio: AudioContext | null = null;
@@ -76,7 +76,7 @@ function SwapSheet({ d, ei, entry, slot, onClose }: { d: Data; ei: number; entry
           const t = targetsFor(d, slot, vid, entry.mode);
           const cur = vid === entry.variantId;
           return (
-            <button type="button" key={vid} class={`sh-row ${cur ? 'cur' : ''}`} onClick={() => { if (!cur) swapVariant(ei, vid); onClose(); }}>
+            <button type="button" key={vid} class={`sh-row ${cur ? 'cur' : ''}`} onClick={() => { if (!cur) { swapVariant(ei, vid); haptic(); } onClose(); }}>
               <span class="sh-n">{v.name}</span>
               <span class="sh-g">{t.first ? 'First time: pick a weight' : `${fmtW(t.sets[0].w)} kg × ${t.sets.map((s) => s.r).join(' · ')}`}{t.bump && <em> ↑ +{fmtW(v.inc)} kg</em>}</span>
               <span class="sh-u">{cur ? 'Now' : ago(lastDate(d.workouts, vid))}</span>
@@ -88,7 +88,7 @@ function SwapSheet({ d, ei, entry, slot, onClose }: { d: Data; ei: number; entry
         ) : (
           <form class="addv" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { addVariantToActive(ei, name, inc); onClose(); } }}>
             <label for="nv">Name</label>
-            <input id="nv" value={name} onInput={(e) => setName(e.currentTarget.value)} placeholder="e.g. Smith machine bench" autoFocus autocomplete="off" />
+            <input id="nv" value={name} onInput={(e) => setName(e.currentTarget.value)} placeholder="e.g. Smith machine bench" autoFocus autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck={false} enterkeyhint="done" />
             <label for="ni">Weight step</label>
             <select id="ni" value={inc} onChange={(e) => setInc(Number(e.currentTarget.value))}>
               {[1, 1.25, 2, 2.5, 5, 10].map((n) => <option value={n}>{n} kg</option>)}
@@ -107,6 +107,7 @@ export function WorkoutScreen() {
   const a = d.active;
   const [swapOpen, setSwapOpen] = useState(false);
   const touch = useRef<[number, number] | null>(null);
+  const prevIdx = useRef<number | null>(null);
   useWakeLock();
   useEffect(() => { if (!a) go({ name: 'home' }); }, [a]);
   if (!a) return null;
@@ -123,11 +124,16 @@ export function WorkoutScreen() {
   const allDone = (x: Entry) => x.sets.every((y) => y.done);
   const dev = s ? (s.r > s.gr ? 'up' : s.r < s.gr ? 'down' : '') : '';
 
+  const slide = prevIdx.current == null || prevIdx.current === idx ? '' : idx > prevIdx.current ? 'slide-next' : 'slide-prev';
+  prevIdx.current = idx;
   const onPointerDown = (ev: PointerEvent) => { unlockAudio(); touch.current = [ev.clientX, ev.clientY]; };
   const onPointerUp = (ev: PointerEvent) => {
     const t = touch.current; touch.current = null; if (!t) return;
     const dx = ev.clientX - t[0], dy = ev.clientY - t[1];
-    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) setCur(idx + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      const n = idx + (dx < 0 ? 1 : -1);
+      if (n >= 0 && n < a.entries.length) { haptic(); setCur(n); }
+    }
   };
 
   return (
@@ -140,14 +146,14 @@ export function WorkoutScreen() {
         <button type="button" class="finish" onClick={() => go({ name: 'summary' })}>Finish</button>
       </header>
 
-      <main class="sc wk" onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
+      <main key={idx} class={`sc wk ${slide}`} onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
         <div class="mvrow">
           <span class="mv">{idx + 1} / {a.entries.length} · {e.slotName}</span>
           {slot && <button type="button" class="swap" onClick={() => setSwapOpen(true)}><Icon n="swap" s={16} />Swap</button>}
         </div>
         <h2 class="var">{v?.name ?? 'Unknown'}</h2>
         <div class="meta">
-          <button type="button" class="mode" onClick={() => toggleMode(idx)} aria-label={`Rep range: ${MODE_LABEL[e.mode]}. Tap to switch.`}>
+          <button type="button" class="mode" onClick={() => { haptic(); toggleMode(idx); }} aria-label={`Rep range: ${MODE_LABEL[e.mode]}. Tap to switch.`}>
             <span class={e.mode === 'I' ? 'on' : ''}>INT</span><span class={e.mode === 'V' ? 'on' : ''}>VOL</span>
           </button>
           <span>{range[0]}–{range[1]} reps</span>
@@ -157,7 +163,7 @@ export function WorkoutScreen() {
         <div class="sets" style={{ gridTemplateColumns: `repeat(${Math.min(e.sets.length + 1, 4)}, minmax(0, 1fr))` }}>
           {e.sets.map((x, i) => (
             <button type="button" class={`set ${x.done ? 'done' : ''} ${i === ci ? 'cur' : ''}`} disabled={!x.done}
-              onClick={() => undoSet(idx, i)} aria-label={x.done ? `Set ${i + 1}: ${fmtW(x.w)} kg × ${x.r}. Tap to undo.` : `Set ${i + 1}`}>
+              onClick={() => { haptic(); undoSet(idx, i); }} aria-label={x.done ? `Set ${i + 1}: ${fmtW(x.w)} kg × ${x.r}. Tap to undo.` : `Set ${i + 1}`}>
               <small>Set {i + 1}</small>
               <b>{x.done ? `${fmtW(x.w)}×${x.r}` : i === ci ? 'Now' : `${fmtW(x.w)}×${x.gr}`}</b>
             </button>
@@ -175,8 +181,8 @@ export function WorkoutScreen() {
                 <span class="lbl">kg</span>
                 <span class={`val ${s.w !== s.gw ? 'chg' : ''}`}>{fmtW(s.w)}</span>
                 <span class="pm">
-                  <button type="button" onClick={() => adjust(idx, ci, 'w', -1)} aria-label="Less weight"><Icon n="minus" s={22} w={2.5} /></button>
-                  <button type="button" onClick={() => adjust(idx, ci, 'w', 1)} aria-label="More weight"><Icon n="plus" s={22} w={2.5} /></button>
+                  <RepeatButton onStep={() => adjust(idx, ci, 'w', -1)} aria-label="Less weight"><Icon n="minus" s={22} w={2.5} /></RepeatButton>
+                  <RepeatButton onStep={() => adjust(idx, ci, 'w', 1)} aria-label="More weight"><Icon n="plus" s={22} w={2.5} /></RepeatButton>
                 </span>
               </div>
               <span class="x">×</span>
@@ -184,8 +190,8 @@ export function WorkoutScreen() {
                 <span class="lbl">reps</span>
                 <span class={`val ${dev}`}>{s.r}</span>
                 <span class="pm">
-                  <button type="button" onClick={() => adjust(idx, ci, 'r', -1)} aria-label="One rep fewer"><Icon n="minus" s={22} w={2.5} /></button>
-                  <button type="button" onClick={() => adjust(idx, ci, 'r', 1)} aria-label="One rep more"><Icon n="plus" s={22} w={2.5} /></button>
+                  <RepeatButton onStep={() => adjust(idx, ci, 'r', -1)} aria-label="One rep fewer"><Icon n="minus" s={22} w={2.5} /></RepeatButton>
+                  <RepeatButton onStep={() => adjust(idx, ci, 'r', 1)} aria-label="One rep more"><Icon n="plus" s={22} w={2.5} /></RepeatButton>
                 </span>
               </div>
             </div>
@@ -193,7 +199,7 @@ export function WorkoutScreen() {
               {s.gw == null ? 'First time on this one. Set the weight with − and +.'
                 : `Goal ${fmtW(s.gw ?? s.w)} × ${s.gr}${last ? ` · last time ${fmtW(last[0].w)} × ${last.map((x) => x.r).join(' · ')}` : ''}`}
             </p>
-            <button type="button" class="log" onClick={() => { unlockAudio(); logSet(idx, ci); }}>Log set {ci + 1}</button>
+            <button type="button" class="log" onClick={() => { unlockAudio(); haptic(); logSet(idx, ci); }}>Log set {ci + 1}</button>
           </>
         ) : (
           <>

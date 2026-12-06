@@ -3,7 +3,7 @@ import { adjust, data, discardWorkout, finishWorkout } from '../data/store';
 import { MODE_SHORT, fmtW } from '../data/model';
 import { previewNext } from '../data/progression';
 import { syncNow, isConnected } from '../data/sync';
-import { Icon, go } from '../ui';
+import { Icon, RepeatButton, go, haptic } from '../ui';
 
 export function Summary() {
   const d = data.value;
@@ -14,7 +14,7 @@ export function Summary() {
   const session = d.sessions.find((s) => s.id === a.sessionId);
   const logged = a.entries.reduce((n, e) => n + e.sets.filter((s) => s.done).length, 0);
   const mins = Math.max(1, Math.round((Date.now() - a.startedAt) / 60000));
-  const save = () => { finishWorkout(); if (isConnected()) void syncNow(); go({ name: 'home' }); };
+  const save = () => { haptic(); finishWorkout(); if (isConnected()) void syncNow(); go({ name: 'home' }); };
 
   return (
     <>
@@ -43,14 +43,14 @@ export function Summary() {
                   <div class="fix" key={si}>
                     <span class="lbl">Set {si + 1}</span>
                     <span class="fx">
-                      <button type="button" onClick={() => adjust(ei, si, 'w', -1)} aria-label="Less weight"><Icon n="minus" /></button>
+                      <RepeatButton onStep={() => adjust(ei, si, 'w', -1)} aria-label="Less weight"><Icon n="minus" /></RepeatButton>
                       <b>{fmtW(s.w)}<small>kg</small></b>
-                      <button type="button" onClick={() => adjust(ei, si, 'w', 1)} aria-label="More weight"><Icon n="plus" /></button>
+                      <RepeatButton onStep={() => adjust(ei, si, 'w', 1)} aria-label="More weight"><Icon n="plus" /></RepeatButton>
                     </span>
                     <span class="fx">
-                      <button type="button" onClick={() => adjust(ei, si, 'r', -1)} aria-label="One rep fewer"><Icon n="minus" /></button>
+                      <RepeatButton onStep={() => adjust(ei, si, 'r', -1)} aria-label="One rep fewer"><Icon n="minus" /></RepeatButton>
                       <b>{s.r}<small>reps</small></b>
-                      <button type="button" onClick={() => adjust(ei, si, 'r', 1)} aria-label="One rep more"><Icon n="plus" /></button>
+                      <RepeatButton onStep={() => adjust(ei, si, 'r', 1)} aria-label="One rep more"><Icon n="plus" /></RepeatButton>
                     </span>
                   </div>
                 ))}

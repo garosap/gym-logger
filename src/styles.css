@@ -11,15 +11,19 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--fg); }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bg); color: var(--fg); touch-action: pan-x pan-y; }
 body {
   font: 16px/1.4 var(--body); -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
-  -webkit-tap-highlight-color: transparent; overscroll-behavior: none; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
   -webkit-user-select: none; user-select: none;
 }
 input, select, textarea { -webkit-user-select: text; user-select: text; }
 :where(.screen) button { appearance: none; border: 0; margin: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: inherit; }
 :where(.screen) button:disabled { cursor: default; }
+/* native-feeling press: quick dim + shrink while the finger is down */
+:where(.screen, .sheet) :is(button, label.btn) { touch-action: manipulation; transition: transform .12s ease-out, opacity .12s ease-out, background-color .12s; }
+:where(.screen, .sheet) :is(button, label.btn):not(:disabled):active { transform: scale(.97); opacity: .75; transition-duration: 0s; }
+:where(.tab, .wnav, .dots) button:not(:disabled):active { transform: none; }
 :focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 .ic { flex: none; display: block; }
 
@@ -28,7 +32,7 @@ input, select, textarea { -webkit-user-select: text; user-select: text; }
   /* Pinned to the whole screen: the page itself never scrolls, only .sc does.
      --app-h is set from JS because iOS home-screen apps report 100% / 100vh short by the status bar. */
   position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%);
-  max-width: 560px; margin: 0 auto; display: flex; flex-direction: column;
+  max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden;
   padding: var(--st) var(--sr) 0 var(--sl);
 }
 .sc { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 12px; padding: 4px 20px 24px; }
@@ -292,3 +296,16 @@ input, select, textarea { -webkit-user-select: text; user-select: text; }
   .pm button { width: 50px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* ---------- native-feeling motion ---------- */
+@keyframes push-in { from { transform: translateX(28%); opacity: 0; } }
+@keyframes back-in { from { transform: translateX(-18%); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } }
+.nav-push > :not(.tab):not(.ov):not(.sheet) { animation: push-in .26s cubic-bezier(.2, .8, .2, 1); }
+.nav-back > :not(.tab):not(.ov):not(.sheet) { animation: back-in .26s cubic-bezier(.2, .8, .2, 1); }
+.nav-fade > .sc { animation: fade-in .14s ease-out; }
+.ov.out { opacity: 0; transition: opacity .2s; }
+.sheet.out { transform: translateY(100%) !important; transition: transform .2s ease-in !important; }
+.sheet { overscroll-behavior: contain; touch-action: pan-y; }
+.sc.wk.slide-next { animation: push-in .22s cubic-bezier(.2, .8, .2, 1); }
+.sc.wk.slide-prev { animation: back-in .22s cubic-bezier(.2, .8, .2, 1); }
