@@ -14,6 +14,19 @@ import { route } from './ui';
 
 registerSW({ immediate: true });
 
+// iOS home-screen apps size 100% / 100vh short of the real screen (the status bar area is left out),
+// leaving a gap under the tab bar. In standalone mode the app owns the whole screen, so use that.
+function fitHeight() {
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone;
+  const portrait = innerHeight >= innerWidth;
+  const full = portrait ? Math.max(screen.height, screen.width) : Math.min(screen.height, screen.width);
+  const h = standalone ? Math.max(innerHeight, full) : innerHeight;
+  document.documentElement.style.setProperty('--app-h', `${h}px`);
+}
+fitHeight();
+addEventListener('resize', fitHeight);
+addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
+
 load().then(() => {
   if (data.value.active) route.value = { name: 'workout' };
   startSync();

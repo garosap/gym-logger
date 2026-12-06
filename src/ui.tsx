@@ -11,7 +11,7 @@ export type Route =
   | { name: 'settings' };
 
 export const route = signal<Route>({ name: 'home' });
-export const go = (r: Route) => { route.value = r; window.scrollTo(0, 0); };
+export const go = (r: Route) => { route.value = r; requestAnimationFrame(() => document.querySelector('.sc')?.scrollTo(0, 0)); };
 
 const P: Record<string, string> = {
   swap: '<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/>',
